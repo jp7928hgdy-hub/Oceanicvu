@@ -312,6 +312,21 @@
     .tree-info{ padding: 4px 26px 30px; }
   }
 
+  /* ---------- CHARGER TRACKER ---------- */
+  .tracker{ max-width: 980px; margin: 0 auto; }
+  .tracker-live{ background: linear-gradient(120deg, var(--deep), var(--deep-2) 55%, var(--blue)); color:#fff; border-radius: 24px; padding: 40px 36px; text-align:center; box-shadow: 0 24px 60px -30px rgba(10,50,82,0.5); }
+  .tracker-live .label{ font-size:0.9rem; opacity:0.85; }
+  .tracker-live .count{ font-family:'Fraunces',serif; font-size: clamp(2.6rem, 8vw, 4.6rem); font-weight:600; line-height:1.1; margin-top:10px; font-variant-numeric: tabular-nums; }
+  .tracker-live .count small{ font-size:0.4em; font-weight:500; opacity:0.8; margin-left:8px; }
+  .tracker-live .sub{ margin-top:14px; font-size:0.86rem; opacity:0.8; }
+  .tracker-grid{ display:grid; grid-template-columns: repeat(4,1fr); gap:16px; margin-top:20px; }
+  .tracker-card{ background:#fff; border:1px solid var(--line); border-radius:18px; padding:22px 20px; }
+  .tracker-card .when{ font-size:0.82rem; font-weight:600; color:#4a5d6c; }
+  .tracker-card .kwh{ font-family:'Fraunces',serif; font-size:1.6rem; color:var(--deep); font-weight:600; margin-top:6px; font-variant-numeric: tabular-nums; }
+  .tracker-card .miles{ font-size:0.78rem; color:#7a8c98; margin-top:4px; }
+  .tracker-note{ margin-top:16px; font-size:0.78rem; color:#7a8c98; text-align:center; line-height:1.5; }
+  @media (max-width: 760px){ .tracker-grid{ grid-template-columns: repeat(2,1fr); } .tracker-live{ padding:32px 20px; } }
+
   /* ---------- RAINWATER ---------- */
   .rain-grid{ max-width: 980px; margin:0 auto; display:grid; grid-template-columns: repeat(3,1fr); gap: 22px; }
   .rain-card{ background:#fff; border:1px solid var(--line); border-radius:18px; padding: 26px 22px; }
@@ -620,9 +635,21 @@
 
 <section class="section-shell" id="ev">
   <div class="section-head">
-    <div class="kicker" style="color:var(--blue)">Charger infrastructure</div>
-    <h2>Getting more EVs off the highway and onto the grid</h2>
-    <p>Beyond home charging, part of our work is expanding public and workplace charger access — use the calculator above to see your own home-charging math.</p>
+    <div class="kicker" style="color:var(--blue)">Charger tracker</div>
+    <h2>Energy our chargers have delivered</h2>
+    <p>Our first charger is installed and running. Here's the running total, and where it's headed if usage holds steady.</p>
+  </div>
+
+  <div class="tracker">
+    <div class="tracker-live">
+      <div class="label">Delivered so far (estimated live total)</div>
+      <div class="count"><span id="trk-count">191.0000</span><small>kWh</small></div>
+      <div class="sub" id="trk-sub">&nbsp;</div>
+    </div>
+
+    <div class="tracker-grid" id="trk-grid"></div>
+
+    <p class="tracker-note">The live total counts up from the last recorded meter reading (191 kWh on December 4, 2026) at the charger's average rate, so it is an estimate between readings. Projections assume usage stays at that average. Miles assume about 0.30 kWh per mile.</p>
   </div>
 </section>
 
@@ -941,6 +968,45 @@ document.getElementById('treeOtherBtn').addEventListener('click', function(){
   card.classList.add('active');
   card.scrollIntoView({behavior:'smooth', block:'nearest'});
 });
+
+/* ============ CHARGER TRACKER ============
+   Update these values whenever you have a new meter reading. */
+var TRACKER = {
+  baselineKwh: 191,                                      // last recorded total
+  baselineTime: new Date('2026-12-04T00:00:00-08:00'),   // when that reading was taken
+  installDate: new Date('2026-10-23T00:00:00-07:00'),    // charger went live; the daily rate is calculated from this
+  fallbackKwhPerDay: 6                                   // used only while installDate is null; replace with a real average
+};
+(function(){
+  var DAY = 86400000;
+  var rate = TRACKER.installDate
+    ? TRACKER.baselineKwh / Math.max(1, (TRACKER.baselineTime - TRACKER.installDate) / DAY)
+    : TRACKER.fallbackKwhPerDay;
+  var perSec = rate / 86400;
+  function total(at){ return TRACKER.baselineKwh + perSec * Math.max(0, (at - TRACKER.baselineTime) / 1000); }
+  function fmt(n, d){ return n.toLocaleString('en-US', {minimumFractionDigits:d||0, maximumFractionDigits:d||0}); }
+  var horizons = [
+    {label:'In 1 month', days:30.44},
+    {label:'In 6 months', days:182.6},
+    {label:'In 1 year', days:365.25},
+    {label:'In 5 years', days:1826.25}
+  ];
+  var grid = document.getElementById('trk-grid');
+  var countEl = document.getElementById('trk-count');
+  var subEl = document.getElementById('trk-sub');
+  if(!grid || !countEl) return;
+  function render(){
+    var cur = total(new Date());
+    countEl.textContent = fmt(cur, 4);
+    subEl.textContent = '\u2248 ' + fmt(cur/0.30) + ' EV miles powered \u00b7 adding about ' + fmt(rate*30.44) + ' kWh per month';
+    grid.innerHTML = horizons.map(function(h){
+      var kwh = cur + rate*h.days;
+      return '<div class="tracker-card"><div class="when">'+h.label+'</div><div class="kwh">'+fmt(kwh)+' kWh</div><div class="miles">\u2248 '+fmt(kwh/0.30)+' EV miles</div></div>';
+    }).join('');
+  }
+  render();
+  setInterval(render, 500);
+})();
 </script>
 
 </body>
